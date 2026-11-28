@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bus Tracking System — Live GPS Portal</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <!-- Toast notification container -->
+  <div id="toast-container"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">🚌</span>
+      <div>
+        <h1>Bus Tracking System</h1>
+        <small>Live GPS • Real Road Routing • Smart Notifications</small>
+      </div>
+    </div>
+    <div id="nav-user" class="nav-user hidden">
+      <span id="nav-role-badge" class="badge"></span>
+      <span id="nav-user-name" class="user-name"></span>
+      <button class="btn btn-outline btn-sm" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ================================================================ -->
+    <!-- 1. AUTHENTICATION SECTION (LOGIN / SIGNUP / EMAIL OTP VERIFY)    -->
+    <!-- ================================================================ -->
+    <section id="auth-section" class="auth-wrapper">
+      <div class="auth-card">
+        <div class="tabs">
+          <button id="tab-login" class="tab active" onclick="switchAuthTab('login')">Sign In</button>
+          <button id="tab-signup" class="tab" onclick="switchAuthTab('signup')">Create Account</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="form" onsubmit="handleLogin(event)">
+          <h2>Welcome Back</h2>
+          <p class="muted">Sign in as a Student or Bus Driver.</p>
+
+          <label>Email Address</label>
+          <input type="email" id="login-email" placeholder="e.g., driver@bus.com" required />
+
+          <label>Password</label>
+          <input type="password" id="login-password" placeholder="Enter your password" required />
+
+          <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+
+          <div class="demo-hint">
+            <strong>Quick Demo Driver Login:</strong><br />
+            <code>driver@bus.com</code> / <code>Driver@123</code>
+          </div>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form id="signup-form" class="form hidden" onsubmit="handleSignup(event)">
+          <h2>Register Account</h2>
+          <p class="muted">Strict validation &amp; Email OTP verification required.</p>
+
+          <label>Account Role</label>
+          <select id="signup-role" required>
+            <option value="student">Student</option>
+            <option value="driver">Bus Driver</option>
+          </select>
+
+          <label>Full Name (letters &amp; spaces only)</label>
+          <input type="text" id="signup-name" placeholder="e.g., Aarav Sharma" required />
+
+          <label>Valid Email Address</label>
+          <input type="email" id="signup-email" placeholder="e.g., aarav@college.edu" required />
+
+          <label>Strong Password</label>
+          <input
+            type="password"
+            id="signup-password"
+            placeholder="Min 8 chars, Upper, Lower, Number, Symbol"
+            oninput="updatePasswordChecklist(this.value)"
+            required
+          />
+
+          <ul class="pw-checklist" id="pw-checklist">
+            <li id="chk-len">At least 8 characters (no spaces)</li>
+            <li id="chk-upper">At least 1 uppercase letter (A-Z)</li>
+            <li id="chk-lower">At least 1 lowercase letter (a-z)</li>
+            <li id="chk-num">At least 1 number (0-9)</li>
+            <li id="chk-sym">At least 1 special character (@, #, $, !...)</li>
+          </ul>
+
+          <button type="submit" class="btn btn-primary btn-full">Sign Up &amp; Send Email OTP</button>
+        </form>
+
+        <!-- OTP Verification Form -->
+        <form id="otp-form" class="form hidden" onsubmit="handleVerifyOtp(event)">
+          <h2>Verify Your Email</h2>
+          <p class="muted">Enter the 6-digit OTP sent to <strong id="otp-email-display"></strong>.</p>
+
+          <div id="demo-otp-box" class="demo-otp-box hidden">
+            <strong>Demo Mode Active (No SMTP Configured):</strong><br />
+            Your Verification OTP is: <span id="demo-otp-code" class="otp-highlight"></span>
+          </div>
+
+          <label>6-Digit OTP Code</label>
+          <input type="text" id="otp-input" maxlength="6" placeholder="123456" required />
+
+          <button type="submit" class="btn btn-success btn-full">Verify OTP &amp; Activate Account</button>
+          <button type="button" class="btn btn-outline btn-full" onclick="handleResendOtp()">Resend OTP</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- 2. STUDENT DASHBOARD                                             -->
+    <!-- ================================================================ -->
+    <section id="student-section" class="hidden">
+      <div id="student-route-picker" class="card hidden">
+        <h2>Choose Your Bus Route</h2>
+        <p class="muted">Select your bus route below. A request will be sent to the bus driver to approve that you are in the bus.</p>
+        <div id="routes-list" class="grid-cards"></div>
+      </div>
+
+      <div id="student-pending-box" class="card status-banner pending hidden">
+        <h2>⏳ Waiting for Bus Driver Approval</h2>
+        <p id="student-pending-text"></p>
+        <p class="muted">Once the driver accepts your request, your live bus map, pickup point, and notifications will unlock automatically.</p>
+      </div>
+
+      <div id="student-approved-view" class="hidden">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Bus Driver</span>
+            <strong id="stu-driver-name">—</strong>
+            <small id="stu-bus-number" class="muted"></small>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Your Pickup Point (Set by Driver)</span>
+            <strong id="stu-pickup-name">—</strong>
+            <small class="muted">Shown in green on map</small>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Destination (Set by Driver)</span>
+            <strong id="stu-dest-name">—</strong>
+            <small class="muted">Shown with finish flag</small>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Live Bus Status</span>
+            <strong id="stu-gps-status">Offline</strong>
+            <small id="stu-last-updated" class="muted">—</small>
+          </div>
+        </div>
+
+        <div class="main-grid">
+          <div class="col-wide">
+            <div class="card">
+              <div class="card-header wrap">
+                <h3>🗺️ Live Bus Map (Real Road Route)</h3>
+                <div class="btn-group">
+                  <span id="stu-route-stats" class="route-stats-pill">🛣️ Calculating road route...</span>
+                  <button class="btn btn-outline btn-sm" onclick="shareStudentLocation()">📍 Share My Location</button>
+                </div>
+              </div>
+              <div id="student-map" class="map-box"></div>
+              <div class="map-legend">
+                <span>🚌 Live Bus Position</span>
+                <span>🚏 Bus Stops</span>
+                <span>🟢 Your Pickup Point</span>
+                <span>📍 Your Location</span>
+                <span>🏁 Destination</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>🕒 Stop Arrival &amp; Departure Timings</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Stop Name</th>
+                      <th>Status</th>
+                      <th>Arrival Time</th>
+                      <th>Departure Time</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stu-stops-table"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-side">
+            <div class="card wait-card">
+              <h3>⏱️ Running Late?</h3>
+              <p class="muted">Send a 1-click WAIT request to your bus driver with the time you will reach the bus.</p>
+              <div class="quick-eta-row">
+                <button type="button" class="chip" onclick="setWaitEta('In 3 mins')">+3 mins</button>
+                <button type="button" class="chip" onclick="setWaitEta('In 5 mins')">+5 mins</button>
+                <button type="button" class="chip" onclick="setWaitEta('In 10 mins')">+10 mins</button>
+              </div>
+              <input type="text" id="wait-eta-input" placeholder="e.g., 08:25 AM or In 5 mins" />
+              <input type="text" id="wait-msg-input" placeholder="Optional note (e.g., Almost at the gate!)" />
+              <button class="btn btn-warning btn-full" onclick="sendWaitRequest()">✋ WAIT! Send Request to Driver</button>
+
+              <div class="sub-list">
+                <h4>Your Wait Requests</h4>
+                <div id="stu-wait-history"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🔔 Notifications</h3>
+                <button class="btn btn-outline btn-sm" onclick="markNotificationsRead()">Mark Read</button>
+              </div>
+              <div id="stu-notifications" class="notif-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- 3. DRIVER DASHBOARD                                              -->
+    <!-- ================================================================ -->
+    <section id="driver-section" class="hidden">
+      <div class="stats-grid">
+        <div class="stat-card highlight">
+          <span class="stat-label">Students in Your Bus</span>
+          <strong id="drv-student-count">0 / 30</strong>
+          <small id="drv-bus-info" class="muted"></small>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Pending Student Approvals</span>
+          <strong id="drv-pending-count">0</strong>
+          <small class="muted">Awaiting your acceptance</small>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Pending WAIT Requests</span>
+          <strong id="drv-wait-count">0</strong>
+          <small class="muted">Late students asking to wait</small>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Live GPS Broadcast</span>
+          <strong id="drv-gps-status">Paused</strong>
+          <small id="drv-last-updated" class="muted">—</small>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="col-wide">
+          <div class="card">
+            <div class="card-header wrap">
+              <h3>🛰️ Live Bus Map &amp; Real Road Routing</h3>
+              <div class="btn-group">
+                <button id="btn-live-gps" class="btn btn-success btn-sm" onclick="toggleDriverLiveGps()">▶ Start Live GPS</button>
+                <button id="btn-sim-bus" class="btn btn-primary btn-sm" onclick="toggleBusSimulation()">🚌 Demo: Simulate Driving</button>
+                <button class="btn btn-outline btn-sm" onclick="resetTripTimings()">↺ Reset Trip</button>
+              </div>
+            </div>
+
+            <!-- Google-Maps-Style Place Search Bar (Free OpenStreetMap Nominatim) -->
+            <form class="map-search-bar" onsubmit="searchMapPlace(event)">
+              <input
+                type="text"
+                id="map-search-input"
+                placeholder="🔍 Search any place (e.g., Vaishali Metro, Connaught Place, Ghaziabad)..."
+              />
+              <button type="submit" class="btn btn-primary btn-sm">Search Map</button>
+            </form>
+            <div id="map-search-results" class="search-results-box hidden"></div>
+
+            <!-- Interactive Map Controls + Live Road Distance/ETA -->
+            <div class="map-tools-bar">
+              <button id="btn-pick-dest" class="btn btn-warning btn-sm" onclick="toggleMapPickMode('destination')">
+                🏁 Pick Destination on Map
+              </button>
+              <button id="btn-pick-stop" class="btn btn-outline btn-sm" onclick="toggleMapPickMode('stop')">
+                🚏 Add Bus Stop on Map
+              </button>
+              <button id="btn-pick-bus" class="btn btn-outline btn-sm" onclick="toggleMapPickMode('bus')">
+                🚌 Move Live Bus Pin
+              </button>
+              <span id="drv-route-stats" class="route-stats-pill">🛣️ Calculating road route...</span>
+            </div>
+
+            <div id="map-pick-banner" class="map-pick-banner hidden"></div>
+
+            <div id="driver-map" class="map-box"></div>
+            <div class="map-legend">
+              <span>🚌 Live Bus Point (separate)</span>
+              <span>🚏 Bus Stops (numbered)</span>
+              <span>🏁 Destination</span>
+              <span>🛣️ Real Road Path (OSRM)</span>
+            </div>
+            <p class="muted small-note">
+              Search any place above to locate it automatically on the map and set it as Destination or Bus Stop — the real road route and Live Demo Simulation update automatically!
+            </p>
+          </div>
+
+          <!-- Stops & Timings Table -->
+          <div class="card">
+            <h3>🕒 Route Bus Stops — Arrival &amp; Departure Control</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Stop Name</th>
+                    <th>Status</th>
+                    <th>Arrival</th>
+                    <th>Departure</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="drv-stops-table"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Approved Students Roster + Pickup Point Assignment -->
+          <div class="card">
+            <h3>👥 Approved Students in Bus (Assign Pickup Points)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Student Name</th>
+                    <th>Email</th>
+                    <th>Pickup Point</th>
+                  </tr>
+                </thead>
+                <tbody id="drv-approved-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-side">
+          <div class="card">
+            <h3>✋ Late Student WAIT Requests</h3>
+            <div id="drv-wait-list" class="action-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>📝 Pending Student Approvals</h3>
+            <div id="drv-pending-list" class="action-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>🏁 Set Bus Destination</h3>
+            <p class="muted">Search any place above, click the map, drag the 🏁 flag, or edit coordinates below.</p>
+            <label>Destination Name</label>
+            <input type="text" id="dest-name-input" placeholder="e.g., Main College Campus Gate" />
+            <div class="two-col">
+              <div>
+                <label>Latitude</label>
+                <input type="number" step="0.0001" id="dest-lat-input" />
+              </div>
+              <div>
+                <label>Longitude</label>
+                <input type="number" step="0.0001" id="dest-lng-input" />
+              </div>
+            </div>
+            <button class="btn btn-primary btn-full" onclick="updateDestination()">Save Destination</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
