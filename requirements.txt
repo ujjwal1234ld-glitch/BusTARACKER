@@ -1,0 +1,3 @@
+# Zero external Python packages required!
+# This project uses only Python's built-in standard library
+# (http.server, sqlite3, smtplib, hashlib, json, math, re).
