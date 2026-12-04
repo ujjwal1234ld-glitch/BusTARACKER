@@ -72,3 +72,4 @@ def send_otp_email(recipient_email, recipient_name, otp_code):
             "demo_mode": True,
             "message": f"SMTP error ({err}); fallback OTP logged in console.",
         }
+#code complete
