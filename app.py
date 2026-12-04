@@ -13,7 +13,14 @@ Run 24/7 in the Cloud (Render):
     Render automatically sets the PORT environment variable and runs `python3 app.py`.
 """
 
-
+import json
+import mimetypes
+import os
+import secrets
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 import config
 import database as db
