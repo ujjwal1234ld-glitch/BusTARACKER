@@ -192,7 +192,7 @@ class BusTrackerHandler(BaseHTTPRequestHandler):
         PLACE_SEARCH_CACHE[cache_key] = results
         return self.send_json({"results": results})
 
-    # ------------------------------------------------------------------
+# ------------------------------------------------------------------
     # 1. Authentication & Email OTP Verification
     # ------------------------------------------------------------------
     def handle_signup(self, data):
@@ -1042,7 +1042,6 @@ class BusTrackerHandler(BaseHTTPRequestHandler):
         conn.commit()
         conn.close()
         return self.send_json({"message": "Notifications marked as read."})
-
 
 def main():
     db.init_db()
