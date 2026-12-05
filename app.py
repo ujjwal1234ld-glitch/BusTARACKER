@@ -1033,15 +1033,7 @@ class BusTrackerHandler(BaseHTTPRequestHandler):
         conn.close()
         return self.send_json({"message": f"Student notified that wait request was {decision}."})
 
-    def handle_mark_notifications_read(self, _data):
-        user = self.get_current_user()
-        if not user:
-            return self.send_json({"error": "Unauthorized"}, status=401)
-        conn = db.get_connection()
-        conn.execute("UPDATE notifications SET is_read = 1 WHERE user_id = ?", (user["id"],))
-        conn.commit()
-        conn.close()
-        return self.send_json({"message": "Notifications marked as read."})
+
 
 def main():
     db.init_db()
